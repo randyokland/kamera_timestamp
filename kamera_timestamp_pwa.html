@@ -1,0 +1,1968 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>TimeStamp Cam PWA - Kamera Lokasi & Waktu</title>
+    
+    <!-- PWA Meta Tags -->
+    <meta name="description" content="Aplikasi kamera timestamp PWA dengan informasi lokasi GPS, alamat, tanggal, dan waktu otomatis tersimpan ke galeri.">
+    <meta name="theme-color" content="#09090b">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="TimeStamp Cam">
+    
+    <!-- Placeholder untuk Dynamic Manifest & Icons (diisi lewat JS agar 100% 1 file) -->
+    <link id="pwa-manifest" rel="manifest" href="">
+    <link id="pwa-icon" rel="icon" type="image/png" href="">
+    <link id="pwa-apple-icon" rel="apple-touch-icon" href="">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        obsidian: '#09090b',
+                        amberStamp: '#fbbf24',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Reset & Mobile Viewport Handling */
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background-color: #09090b;
+            color: #ffffff;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* Glassmorphism Panels */
+        .glass-pill {
+            background: rgba(15, 15, 20, 0.62);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+        }
+
+        .glass-sheet {
+            background: rgba(18, 18, 23, 0.92);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-top: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        /* Camera Shutter Button Animation */
+        .shutter-outer {
+            width: 76px;
+            height: 76px;
+            border-radius: 9999px;
+            border: 4px solid rgba(255, 255, 255, 0.92);
+            padding: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+        }
+
+        .shutter-inner {
+            width: 100%;
+            height: 100%;
+            border-radius: 9999px;
+            background: #ffffff;
+            transition: transform 0.12s ease, background-color 0.12s ease;
+        }
+
+        .shutter-outer:active {
+            transform: scale(0.93);
+        }
+
+        .shutter-outer:active .shutter-inner {
+            transform: scale(0.86);
+            background: #fbbf24;
+        }
+
+        /* Shutter Flash Effect */
+        @keyframes shutterFlash {
+            0% { opacity: 0.92; }
+            100% { opacity: 0; }
+        }
+
+        .flash-active {
+            animation: shutterFlash 0.32s ease-out forwards;
+        }
+
+        /* Live Timestamp Text Shadow for Crisp Readability */
+        .stamp-shadow {
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95), 0 0 12px rgba(0, 0, 0, 0.8);
+        }
+
+        /* Video Mirroring Class for Front Camera */
+        .video-mirror {
+            transform: scaleX(-1);
+        }
+
+        /* Custom Scrollbar for Modals */
+        .custom-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+        }
+
+        /* Safe Area Padding for iOS Notch/Home Indicator */
+        .safe-top {
+            padding-top: max(12px, env(safe-area-inset-top));
+        }
+        .safe-bottom {
+            padding-bottom: max(18px, env(safe-area-inset-bottom));
+        }
+
+        /* Rule of Thirds Grid */
+        .camera-grid {
+            background-image:
+                linear-gradient(to right, rgba(255,255,255,0.22) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255,255,255,0.22) 1px, transparent 1px);
+            background-size: 33.333% 33.333%;
+            background-position: -0.5px -0.5px;
+        }
+
+        /* Pulse dot for GPS */
+        @keyframes gpsPulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.4); opacity: 0.5; }
+        }
+        .gps-pulse {
+            animation: gpsPulse 1.6s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-obsidian text-white flex flex-col justify-between relative overflow-hidden">
+
+    <!-- =========================================================
+         AREA VIEWFINDER KAMERA UTAMA
+         ========================================================= -->
+    <main id="viewfinder-wrapper" class="relative w-full h-full flex items-center justify-center bg-black overflow-hidden">
+        
+        <!-- Frame Viewfinder yang menyesuaikan Aspect Ratio -->
+        <div id="camera-stage" class="relative w-full h-full flex items-center justify-center overflow-hidden bg-zinc-950 transition-all duration-300">
+            
+            <!-- Live Video Stream -->
+            <video id="camera-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+
+            <!-- Grid Bantu 3x3 (Opsional) -->
+            <div id="grid-overlay" class="hidden absolute inset-0 camera-grid pointer-events-none z-10"></div>
+
+            <!-- Live WYSIWYG Timestamp Overlay -->
+            <div id="live-stamp-container" class="absolute inset-0 pointer-events-none z-20 flex p-4 sm:p-6 transition-all duration-200 items-end justify-start">
+                <div id="live-stamp-box" class="max-w-[90%] sm:max-w-[75%] transition-all duration-200">
+                    <!-- Diisi secara dinamis setiap detik oleh JavaScript -->
+                </div>
+            </div>
+
+            <!-- Efek Kilatan Rana (Shutter Flash) -->
+            <div id="shutter-flash" class="pointer-events-none fixed inset-0 bg-white opacity-0 z-50"></div>
+
+            <!-- Fallback Jika Kamera Tidak Tersedia / Izin Ditolak -->
+            <div id="camera-fallback" class="hidden absolute inset-0 z-30 bg-zinc-950/95 flex flex-col items-center justify-center p-6 text-center">
+                <div class="w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center mb-4">
+                    <svg class="w-8 h-8 text-amber-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z"/>
+                    </svg>
+                </div>
+                <h2 class="text-lg font-bold text-white mb-1">Kamera Langsung Belum Aktif</h2>
+                <p id="fallback-reason" class="text-sm text-zinc-400 max-w-xs mb-6 leading-relaxed">
+                    Izinkan akses kamera pada browser Anda, atau gunakan tombol di bawah untuk mengambil/memilih foto dan langsung memberi stempel waktu & lokasi.
+                </p>
+                <div class="flex flex-col sm:flex-row gap-3 w-full max-w-xs">
+                    <button id="btn-retry-camera" class="flex-1 py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-sm transition flex items-center justify-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182"/></svg>
+                        Aktifkan Kamera
+                    </button>
+                    <button id="btn-fallback-upload" class="flex-1 py-3 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-semibold text-sm border border-zinc-700 transition flex items-center justify-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+                        Ambil / Pilih Foto
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- =========================================================
+         BAR KONTROL ATAS (TOP HUD)
+         ========================================================= -->
+    <header class="fixed top-0 left-0 right-0 z-30 safe-top px-3 sm:px-5 pb-4 bg-gradient-to-b from-black/80 via-black/40 to-transparent pointer-events-none">
+        <div class="max-w-3xl mx-auto flex items-center justify-between gap-2 pointer-events-auto">
+            
+            <!-- Status GPS Pill (Bisa diklik untuk refresh / edit lokasi manual) -->
+            <button id="btn-gps-status" title="Ketuk untuk atur atau segarkan lokasi GPS" class="glass-pill rounded-full py-2 px-3 flex items-center gap-2 max-w-[54%] hover:bg-zinc-800/80 active:scale-95 transition">
+                <span id="gps-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 gps-pulse shrink-0"></span>
+                <span id="gps-label" class="text-xs font-medium text-zinc-100 truncate">Mencari GPS...</span>
+            </button>
+
+            <!-- Kumpulan Tombol Aksi Cepat -->
+            <div class="flex items-center gap-1.5 sm:gap-2">
+                <!-- Toggle Rasio Aspek -->
+                <button id="btn-aspect" title="Ubah Rasio Foto" class="glass-pill h-10 px-2.5 rounded-full text-xs font-mono font-bold text-white hover:bg-zinc-800/80 active:scale-95 transition">
+                    FULL
+                </button>
+
+                <!-- Toggle Grid 3x3 -->
+                <button id="btn-grid" title="Tampilkan Garis Bantu" class="glass-pill w-10 h-10 rounded-full flex items-center justify-center text-zinc-200 hover:bg-zinc-800/80 active:scale-95 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h12A2.25 2.25 0 0120.25 6v12A2.25 2.25 0 0118 20.25H6A2.25 2.25 0 013.75 18V6zM9 3.75v16.5M15 3.75v16.5M3.75 9h16.5M3.75 15h16.5"/>
+                    </svg>
+                </button>
+
+                <!-- Toggle Flash / Torch (jika didukung perangkat) -->
+                <button id="btn-torch" title="Lampu Flash" class="hidden glass-pill w-10 h-10 rounded-full items-center justify-center text-zinc-200 hover:bg-zinc-800/80 active:scale-95 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/>
+                    </svg>
+                </button>
+
+                <!-- Tombol Install PWA -->
+                <button id="btn-pwa-install" title="Pasang Aplikasi (PWA)" class="glass-pill w-10 h-10 rounded-full flex items-center justify-center text-amber-400 hover:bg-zinc-800/80 active:scale-95 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 8.25H7.5a2.25 2.25 0 00-2.25 2.25v9a2.25 2.25 0 002.25 2.25h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25H15M9 12l3 3m0 0l3-3m-3 3V2.25"/>
+                    </svg>
+                </button>
+
+                <!-- Pengaturan -->
+                <button id="btn-settings" title="Pengaturan Timestamp" class="glass-pill w-10 h-10 rounded-full flex items-center justify-center text-white hover:bg-zinc-800/80 active:scale-95 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- =========================================================
+         BAR KONTROL BAWAH (SHUTTER, GALERI, BALIK KAMERA)
+         ========================================================= -->
+    <footer class="fixed bottom-0 left-0 right-0 z-30 safe-bottom pt-6 px-5 bg-gradient-to-t from-black/90 via-black/55 to-transparent pointer-events-none">
+        <div class="max-w-md mx-auto flex items-center justify-between pointer-events-auto">
+            
+            <!-- Tombol Galeri Lokal (Thumbnail Foto Terakhir) -->
+            <button id="btn-gallery" title="Buka Galeri Foto" class="relative w-14 h-14 rounded-2xl glass-pill overflow-hidden flex items-center justify-center hover:border-amber-400/60 active:scale-95 transition">
+                <img id="gallery-thumb" src="" alt="Galeri" class="hidden w-full h-full object-cover">
+                <svg id="gallery-placeholder-icon" class="w-6 h-6 text-zinc-300" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"/>
+                </svg>
+                <span id="gallery-count-badge" class="hidden absolute top-1 right-1 bg-amber-500 text-zinc-950 text-[10px] font-extrabold px-1.5 py-0.2 rounded-full leading-tight shadow">0</span>
+            </button>
+
+            <!-- Tombol Jepret Utama (Shutter) -->
+            <div class="flex flex-col items-center gap-1.5">
+                <button id="btn-shutter" aria-label="Ambil Foto" class="shutter-outer cursor-pointer">
+                    <span class="shutter-inner"></span>
+                </button>
+            </div>
+
+            <!-- Kontrol Kanan: Balik Kamera & Stempel Foto Galeri -->
+            <div class="flex items-center gap-2">
+                <!-- Import/Stempel Foto dari HP -->
+                <button id="btn-import-photo" title="Stempel Foto dari Galeri" class="w-11 h-11 rounded-full glass-pill flex items-center justify-center text-zinc-200 hover:bg-zinc-800/80 active:scale-95 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
+                    </svg>
+                </button>
+
+                <!-- Balik Kamera Depan / Belakang -->
+                <button id="btn-flip" title="Balik Kamera Depan/Belakang" class="w-13 h-13 p-3.5 rounded-full glass-pill flex items-center justify-center text-white hover:bg-zinc-800/80 active:scale-95 transition">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Input Tersembunyi untuk Fallback / Import Foto -->
+    <input id="file-input" type="file" accept="image/*" capture="environment" class="hidden">
+
+    <!-- Canvas Tersembunyi untuk Pemrosesan Foto Resolusi Penuh -->
+    <canvas id="capture-canvas" class="hidden"></canvas>
+
+    <!-- =========================================================
+         MODAL PENGATURAN (BOTTOM SHEET)
+         ========================================================= -->
+    <div id="modal-settings" class="hidden fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="glass-sheet w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[86dvh] flex flex-col overflow-hidden shadow-2xl border border-white/10">
+            <!-- Header Modal -->
+            <div class="flex items-center justify-between px-5 py-4 border-b border-white/10">
+                <div>
+                    <h3 class="text-base font-bold text-white">Pengaturan Timestamp</h3>
+                    <p class="text-xs text-zinc-400">Sesuaikan tampilan tanggal, lokasi & penyimpanan</p>
+                </div>
+                <button id="close-settings" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <!-- Body Pengaturan -->
+            <div class="p-5 overflow-y-auto custom-scroll space-y-5">
+                
+                <!-- Gaya Stempel -->
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2.5">Gaya Tampilan Stempel</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button data-style="classic" class="style-opt py-2.5 px-3 rounded-xl border text-xs font-semibold transition">Klasik</button>
+                        <button data-style="card" class="style-opt py-2.5 px-3 rounded-xl border text-xs font-semibold transition">Kartu Modern</button>
+                        <button data-style="minimal" class="style-opt py-2.5 px-3 rounded-xl border text-xs font-semibold transition">Minimalis</button>
+                    </div>
+                </div>
+
+                <!-- Posisi Stempel -->
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2.5">Posisi Stempel</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button data-pos="bottom-left" class="pos-opt py-2.5 px-3 rounded-xl border text-xs font-semibold transition">Kiri Bawah</button>
+                        <button data-pos="bottom-right" class="pos-opt py-2.5 px-3 rounded-xl border text-xs font-semibold transition">Kanan Bawah</button>
+                        <button data-pos="top-left" class="pos-opt py-2.5 px-3 rounded-xl border text-xs font-semibold transition">Kiri Atas</button>
+                        <button data-pos="top-right" class="pos-opt py-2.5 px-3 rounded-xl border text-xs font-semibold transition">Kanan Atas</button>
+                    </div>
+                </div>
+
+                <!-- Catatan Kustom -->
+                <div>
+                    <label for="input-custom-note" class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">Catatan / Tag Proyek (Opsional)</label>
+                    <input id="input-custom-note" type="text" maxlength="60" placeholder="Contoh: Survei Lapangan, Absensi Pagi..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400">
+                </div>
+
+                <!-- Toggle Opsi -->
+                <div class="space-y-3 pt-1">
+                    <label class="flex items-center justify-between p-3 rounded-xl bg-white/5 cursor-pointer">
+                        <div>
+                            <span class="text-sm font-medium text-white block">Otomatis Unduh ke Galeri</span>
+                            <span class="text-xs text-zinc-400">Langsung simpan file JPG ke perangkat saat memotret</span>
+                        </div>
+                        <input id="toggle-autodownload" type="checkbox" class="w-5 h-5 accent-amber-500 rounded cursor-pointer">
+                    </label>
+
+                    <label class="flex items-center justify-between p-3 rounded-xl bg-white/5 cursor-pointer">
+                        <div>
+                            <span class="text-sm font-medium text-white block">Tampilkan Alamat Lengkap</span>
+                            <span class="text-xs text-zinc-400">Nama jalan, kecamatan, kota dari GPS</span>
+                        </div>
+                        <input id="toggle-address" type="checkbox" class="w-5 h-5 accent-amber-500 rounded cursor-pointer">
+                    </label>
+
+                    <label class="flex items-center justify-between p-3 rounded-xl bg-white/5 cursor-pointer">
+                        <div>
+                            <span class="text-sm font-medium text-white block">Tampilkan Koordinat & Akurasi</span>
+                            <span class="text-xs text-zinc-400">Latitude, Longitude, dan Ketinggian (mdpl)</span>
+                        </div>
+                        <input id="toggle-coords" type="checkbox" class="w-5 h-5 accent-amber-500 rounded cursor-pointer">
+                    </label>
+
+                    <label class="flex items-center justify-between p-3 rounded-xl bg-white/5 cursor-pointer">
+                        <div>
+                            <span class="text-sm font-medium text-white block">Suara Rana Kamera</span>
+                            <span class="text-xs text-zinc-400">Efek klik kamera saat memotret</span>
+                        </div>
+                        <input id="toggle-sound" type="checkbox" class="w-5 h-5 accent-amber-500 rounded cursor-pointer">
+                    </label>
+
+                    <label class="flex items-center justify-between p-3 rounded-xl bg-white/5 cursor-pointer">
+                        <div>
+                            <span class="text-sm font-medium text-white block">Cerminkan Kamera Depan</span>
+                            <span class="text-xs text-zinc-400">Hasil selfie sesuai pratinjau (teks tetap terbaca)</span>
+                        </div>
+                        <input id="toggle-mirror" type="checkbox" class="w-5 h-5 accent-amber-500 rounded cursor-pointer">
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL LOKASI GPS & EDIT MANUAL
+         ========================================================= -->
+    <div id="modal-location" class="hidden fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="glass-sheet w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl border border-white/10 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"/></svg>
+                    Informasi Lokasi GPS
+                </h3>
+                <button id="close-location" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-zinc-900/90 border border-zinc-800 space-y-1.5 text-xs font-mono">
+                <div class="flex justify-between"><span class="text-zinc-400">Status:</span><span id="loc-detail-status" class="text-amber-400">Mencari...</span></div>
+                <div class="flex justify-between"><span class="text-zinc-400">Koordinat:</span><span id="loc-detail-coords" class="text-white">-</span></div>
+                <div class="flex justify-between"><span class="text-zinc-400">Akurasi:</span><span id="loc-detail-acc" class="text-white">-</span></div>
+                <div class="flex justify-between"><span class="text-zinc-400">Ketinggian:</span><span id="loc-detail-alt" class="text-white">-</span></div>
+                <div class="pt-1.5 border-t border-zinc-800">
+                    <span class="text-zinc-400 block mb-0.5">Alamat Terdeteksi:</span>
+                    <span id="loc-detail-address" class="text-zinc-200 font-sans leading-snug block">-</span>
+                </div>
+            </div>
+
+            <div>
+                <label for="input-manual-address" class="block text-xs font-semibold text-zinc-400 mb-1.5">Timpa Alamat Manual (Kosongkan untuk GPS Otomatis)</label>
+                <textarea id="input-manual-address" rows="2" placeholder="Ketik alamat manual jika berada di dalam ruangan..." class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400 resize-none"></textarea>
+            </div>
+
+            <div class="flex gap-2.5">
+                <button id="btn-refresh-gps" class="flex-1 py-2.5 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-sm font-semibold transition">
+                    Segarkan GPS
+                </button>
+                <button id="btn-save-location" class="flex-1 py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-sm font-bold transition">
+                    Simpan
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL GALERI FOTO LOKAL (INDEXEDDB)
+         ========================================================= -->
+    <div id="modal-gallery" class="hidden fixed inset-0 z-50 bg-obsidian flex flex-col">
+        <div class="safe-top px-4 pb-3 border-b border-white/10 flex items-center justify-between bg-zinc-950">
+            <div class="flex items-center gap-3">
+                <button id="close-gallery" class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/></svg>
+                </button>
+                <div>
+                    <h3 class="text-base font-bold text-white">Galeri TimeStamp</h3>
+                    <p id="gallery-subtitle" class="text-xs text-zinc-400">0 foto tersimpan lokal</p>
+                </div>
+            </div>
+            <button id="btn-clear-gallery" class="hidden text-xs font-semibold text-red-400 hover:text-red-300 px-3 py-2 rounded-xl bg-red-500/10 transition">
+                Hapus Semua
+            </button>
+        </div>
+
+        <!-- Grid Foto -->
+        <div id="gallery-grid" class="flex-1 overflow-y-auto custom-scroll p-3 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 content-start">
+            <!-- Item foto dirender lewat JS -->
+        </div>
+
+        <!-- Empty State Galeri -->
+        <div id="gallery-empty" class="hidden flex-1 flex flex-col items-center justify-center p-8 text-center">
+            <div class="w-16 h-16 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mb-3 text-zinc-500">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5z"/></svg>
+            </div>
+            <p class="text-sm font-semibold text-zinc-300">Belum Ada Foto</p>
+            <p class="text-xs text-zinc-500 mt-1 max-w-xs">Foto yang Anda ambil akan otomatis diberi stempel waktu & lokasi lalu tersimpan di sini dan di perangkat Anda.</p>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL LIGHTBOX PRATINJAU FOTO PENUH
+         ========================================================= -->
+    <div id="modal-lightbox" class="hidden fixed inset-0 z-[60] bg-black/95 flex flex-col">
+        <div class="safe-top px-4 pb-3 flex items-center justify-between bg-gradient-to-b from-black/80 to-transparent">
+            <button id="close-lightbox" class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+            <span id="lightbox-filename" class="text-xs font-mono text-zinc-300 truncate max-w-[60%]">IMG.jpg</span>
+            <div class="w-10"></div>
+        </div>
+
+        <div class="flex-1 flex items-center justify-center p-3 overflow-hidden">
+            <img id="lightbox-img" src="" alt="Preview Foto" class="max-w-full max-h-full object-contain rounded-xl shadow-2xl">
+        </div>
+
+        <div class="safe-bottom px-4 pt-3 pb-4 bg-zinc-950/90 border-t border-white/10">
+            <div class="max-w-md mx-auto flex items-center justify-around gap-3">
+                <button id="btn-lb-download" class="flex-1 py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-sm flex items-center justify-center gap-2 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+                    Simpan
+                </button>
+                <button id="btn-lb-share" class="flex-1 py-3 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-semibold text-sm flex items-center justify-center gap-2 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z"/></svg>
+                    Bagikan
+                </button>
+                <button id="btn-lb-delete" class="py-3 px-4 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-400 font-semibold text-sm flex items-center justify-center transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL KONFIRMASI KUSTOM (PENGGANTI confirm())
+         ========================================================= -->
+    <div id="modal-confirm" class="hidden fixed inset-0 z-[70] bg-black/75 flex items-center justify-center p-5">
+        <div class="glass-sheet w-full max-w-sm rounded-3xl p-5 border border-white/10 shadow-2xl space-y-4">
+            <h4 id="confirm-title" class="text-base font-bold text-white">Konfirmasi</h4>
+            <p id="confirm-message" class="text-sm text-zinc-300 leading-relaxed">Apakah Anda yakin?</p>
+            <div class="flex gap-2.5 pt-1">
+                <button id="confirm-cancel" class="flex-1 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm font-semibold text-zinc-200 transition">Batal</button>
+                <button id="confirm-ok" class="flex-1 py-2.5 rounded-xl bg-red-500 hover:bg-red-400 text-sm font-bold text-white transition">Hapus</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL INFO & INSTALL PWA
+         ========================================================= -->
+    <div id="modal-pwa" class="hidden fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="glass-sheet w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 border border-white/10 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-amber-500 flex items-center justify-center text-zinc-950 font-extrabold shadow-lg shadow-amber-500/20">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z"/><circle cx="12" cy="13" r="3.25"/></svg>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-white">Pasang TimeStamp Cam</h3>
+                        <p class="text-xs text-zinc-400">Gunakan layar penuh layaknya aplikasi HP</p>
+                    </div>
+                </div>
+                <button id="close-pwa" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div id="pwa-prompt-area" class="hidden">
+                <button id="btn-trigger-install" class="w-full py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-sm transition shadow-lg shadow-amber-500/20">
+                    Pasang ke Layar Utama Sekarang
+                </button>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-zinc-900/90 border border-zinc-800 space-y-2.5 text-xs text-zinc-300 leading-relaxed">
+                <p class="font-semibold text-white">Cara memasang PWA di HP Anda:</p>
+                <p><strong class="text-amber-400">Android (Chrome):</strong> Ketuk ikon menu titik tiga (⋮) di pojok kanan atas, lalu pilih <em>"Tambahkan ke layar utama"</em> atau <em>"Instal aplikasi"</em>.</p>
+                <p><strong class="text-amber-400">iOS (Safari):</strong> Ketuk ikon Bagikan (kotak dengan panah ke atas) di bagian bawah, lalu pilih <em>"Tambahkan ke Layar Utama"</em>.</p>
+                <p class="text-[11px] text-zinc-500 pt-1 border-t border-zinc-800">Tips: Jalankan file HTML ini melalui HTTPS (seperti GitHub Pages, Netlify, atau Vercel) agar fitur GPS, Kamera, dan Install PWA bekerja maksimal di semua browser.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         NOTIFIKASI TOAST (PENGGANTI alert())
+         ========================================================= -->
+    <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-[80] flex flex-col items-center gap-2 pointer-events-none w-[90%] max-w-sm"></div>
+
+    <!-- =========================================================
+         JAVASCRIPT APLIKASI LENGKAP
+         ========================================================= -->
+    <script>
+        /**
+         * =====================================================================
+         * 1. INISIALISASI PWA SINGLE-FILE (DYNAMIC ICON & MANIFEST)
+         * =====================================================================
+         */
+        function initSingleFilePWA() {
+            try {
+                // Membuat ikon PNG 512x512 secara dinamis menggunakan Canvas agar tidak butuh file eksternal
+                const iconCanvas = document.createElement('canvas');
+                iconCanvas.width = 512;
+                iconCanvas.height = 512;
+                const ctx = iconCanvas.getContext('2d');
+
+                // Latar belakang gelap dengan sudut membulat
+                const grad = ctx.createLinearGradient(0, 0, 512, 512);
+                grad.addColorStop(0, '#18181b');
+                grad.addColorStop(1, '#09090b');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.roundRect(0, 0, 512, 512, 112);
+                ctx.fill();
+
+                // Bingkai aksen amber
+                ctx.strokeStyle = '#f59e0b';
+                ctx.lineWidth = 18;
+                ctx.beginPath();
+                ctx.roundRect(32, 32, 448, 448, 86);
+                ctx.stroke();
+
+                // Ikon lensa kamera di tengah
+                ctx.fillStyle = '#f59e0b';
+                ctx.beginPath();
+                ctx.arc(256, 232, 86, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#09090b';
+                ctx.beginPath();
+                ctx.arc(256, 232, 52, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#fbbf24';
+                ctx.beginPath();
+                ctx.arc(276, 212, 16, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Bar teks timestamp di bagian bawah ikon
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 44px monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText('TIMESTAMP', 256, 395);
+
+                const iconDataUrl = iconCanvas.toDataURL('image/png');
+                document.getElementById('pwa-icon').href = iconDataUrl;
+                document.getElementById('pwa-apple-icon').href = iconDataUrl;
+
+                // Membuat Web App Manifest dinamis secara inline
+                const manifestObj = {
+                    name: 'TimeStamp Cam - Kamera Lokasi & Waktu',
+                    short_name: 'TimeStamp Cam',
+                    description: 'Kamera PWA dengan stempel tanggal, waktu, dan lokasi GPS otomatis tersimpan ke galeri.',
+                    start_url: window.location.href,
+                    display: 'standalone',
+                    orientation: 'portrait',
+                    background_color: '#09090b',
+                    theme_color: '#09090b',
+                    icons: [
+                        { src: iconDataUrl, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+                        { src: iconDataUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+                    ]
+                };
+
+                const manifestStr = JSON.stringify(manifestObj);
+                const manifestBlob = new Blob([manifestStr], { type: 'application/manifest+json' });
+                const manifestUrl = URL.createObjectURL(manifestBlob);
+                document.getElementById('pwa-manifest').href = manifestUrl;
+
+                // Menangkap event beforeinstallprompt dari browser (Android/Desktop Chrome)
+                window.addEventListener('beforeinstallprompt', (e) => {
+                    e.preventDefault();
+                    appState.deferredInstallPrompt = e;
+                    document.getElementById('pwa-prompt-area').classList.remove('hidden');
+                    showToast('Aplikasi siap dipasang ke layar utama!', 'info');
+                });
+
+                window.addEventListener('appinstalled', () => {
+                    appState.deferredInstallPrompt = null;
+                    document.getElementById('pwa-prompt-area').classList.add('hidden');
+                    showToast('TimeStamp Cam berhasil dipasang!', 'success');
+                });
+            } catch (err) {
+                console.warn('Inisialisasi manifest PWA terbatas di lingkungan ini:', err);
+            }
+        }
+
+        /**
+         * =====================================================================
+         * 2. STATE APLIKASI & PENGATURAN (LOCALSTORAGE)
+         * =====================================================================
+         */
+        const DEFAULT_SETTINGS = {
+            style: 'classic',       // 'classic' | 'card' | 'minimal'
+            position: 'bottom-left',// 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right'
+            autoDownload: true,
+            showAddress: true,
+            showCoords: true,
+            soundEnabled: true,
+            mirrorFront: true,
+            showGrid: false,
+            aspectRatio: 'FULL',    // 'FULL' | '4:3' | '16:9' | '1:1'
+            customNote: '',
+            manualAddress: ''
+        };
+
+        const appState = {
+            settings: { ...DEFAULT_SETTINGS },
+            stream: null,
+            facingMode: 'environment', // Default kamera belakang
+            torchOn: false,
+            torchSupported: false,
+            deferredInstallPrompt: null,
+            photos: [],
+            activeLightboxPhoto: null,
+            confirmCallback: null,
+            location: {
+                status: 'searching', // 'searching' | 'ready' | 'error'
+                lat: null,
+                lng: null,
+                accuracy: null,
+                altitude: null,
+                addressLines: [],
+                fullAddress: '',
+                lastGeocodedLat: null,
+                lastGeocodedLng: null,
+                isGeocoding: false
+            }
+        };
+
+        function loadSettings() {
+            try {
+                const saved = localStorage.getItem('timestamp_cam_settings_v1');
+                if (saved) {
+                    appState.settings = { ...DEFAULT_SETTINGS, ...JSON.parse(saved) };
+                }
+            } catch (e) {
+                console.warn('Gagal membaca pengaturan:', e);
+            }
+        }
+
+        function saveSettings() {
+            try {
+                localStorage.setItem('timestamp_cam_settings_v1', JSON.stringify(appState.settings));
+            } catch (e) {
+                console.warn('Gagal menyimpan pengaturan:', e);
+            }
+        }
+
+        /**
+         * =====================================================================
+         * 3. DATABASE GALERI OFFLINE (INDEXEDDB)
+         * =====================================================================
+         */
+        const DB_NAME = 'TimeStampCamPWA_DB';
+        const DB_STORE = 'photos';
+        let dbInstance = null;
+
+        function openPhotoDB() {
+            return new Promise((resolve, reject) => {
+                if (dbInstance) return resolve(dbInstance);
+                const req = indexedDB.open(DB_NAME, 1);
+                req.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains(DB_STORE)) {
+                        db.createObjectStore(DB_STORE, { keyPath: 'id' });
+                    }
+                };
+                req.onsuccess = (e) => {
+                    dbInstance = e.target.result;
+                    resolve(dbInstance);
+                };
+                req.onerror = (e) => reject(e.target.error);
+            });
+        }
+
+        async function savePhotoToDB(photoRecord) {
+            try {
+                const db = await openPhotoDB();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(DB_STORE, 'readwrite');
+                    tx.objectStore(DB_STORE).put(photoRecord);
+                    tx.oncomplete = () => resolve(true);
+                    tx.onerror = (e) => reject(e.target.error);
+                });
+            } catch (err) {
+                console.warn('IndexedDB tidak tersedia:', err);
+                return false;
+            }
+        }
+
+        async function loadPhotosFromDB() {
+            try {
+                const db = await openPhotoDB();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(DB_STORE, 'readonly');
+                    const req = tx.objectStore(DB_STORE).getAll();
+                    req.onsuccess = () => {
+                        const list = req.result || [];
+                        // Urutkan dari yang terbaru
+                        list.sort((a, b) => b.createdAt - a.createdAt);
+                        resolve(list);
+                    };
+                    req.onerror = (e) => reject(e.target.error);
+                });
+            } catch (err) {
+                console.warn('Gagal memuat foto dari IndexedDB:', err);
+                return [];
+            }
+        }
+
+        async function deletePhotoFromDB(id) {
+            try {
+                const db = await openPhotoDB();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(DB_STORE, 'readwrite');
+                    tx.objectStore(DB_STORE).delete(id);
+                    tx.oncomplete = () => resolve(true);
+                    tx.onerror = (e) => reject(e.target.error);
+                });
+            } catch (err) {
+                console.warn('Gagal menghapus foto:', err);
+                return false;
+            }
+        }
+
+        async function clearAllPhotosDB() {
+            try {
+                const db = await openPhotoDB();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(DB_STORE, 'readwrite');
+                    tx.objectStore(DB_STORE).clear();
+                    tx.oncomplete = () => resolve(true);
+                    tx.onerror = (e) => reject(e.target.error);
+                });
+            } catch (err) {
+                return false;
+            }
+        }
+
+        /**
+         * =====================================================================
+         * 4. SINTESIS SUARA RANA KAMERA (WEB AUDIO API - 100% OFFLINE)
+         * =====================================================================
+         */
+        let audioCtx = null;
+
+        function playShutterSound() {
+            if (!appState.settings.soundEnabled) return;
+            try {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (!audioCtx) audioCtx = new AudioContextClass();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+
+                const now = audioCtx.currentTime;
+                // Membuat noise singkat seperti klik mekanik rana kamera
+                const bufferSize = audioCtx.sampleRate * 0.06;
+                const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.22));
+                }
+
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(1600, now);
+                filter.Q.setValueAtTime(1.2, now);
+
+                const gain = audioCtx.createGain();
+                gain.gain.setValueAtTime(0.55, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.055);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(audioCtx.destination);
+                noise.start(now);
+
+                // Nada klik mekanik kedua
+                const osc = audioCtx.createOscillator();
+                const oscGain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(320, now + 0.02);
+                osc.frequency.exponentialRampToValueAtTime(90, now + 0.065);
+                oscGain.gain.setValueAtTime(0.25, now + 0.02);
+                oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+                osc.connect(oscGain);
+                oscGain.connect(audioCtx.destination);
+                osc.start(now + 0.02);
+                osc.stop(now + 0.07);
+            } catch (e) {
+                // Abaikan jika browser memblokir audio
+            }
+        }
+
+        /**
+         * =====================================================================
+         * 5. NOTIFIKASI TOAST & DIALOG KONFIRMASI
+         * =====================================================================
+         */
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-950/90 border-emerald-500/40 text-emerald-200',
+                error: 'bg-red-950/90 border-red-500/40 text-red-200',
+                info: 'bg-zinc-900/90 border-white/15 text-zinc-100'
+            };
+            toast.className = `px-4 py-2.5 rounded-2xl border backdrop-blur-md text-xs sm:text-sm font-medium shadow-xl transition-all duration-300 opacity-0 -translate-y-2 ${colors[type] || colors.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('opacity-0', '-translate-y-2');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 2800);
+        }
+
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            appState.confirmCallback = onConfirm;
+            document.getElementById('modal-confirm').classList.remove('hidden');
+        }
+
+        /**
+         * =====================================================================
+         * 6. MANAJEMEN LOKASI GPS & REVERSE GEOCODING
+         * =====================================================================
+         */
+        let geoWatchId = null;
+
+        // Menghitung jarak antar 2 titik koordinat (meter) agar tidak spam API geocoding
+        function getDistanceMeters(lat1, lon1, lat2, lon2) {
+            if (lat1 == null || lat2 == null) return Infinity;
+            const R = 6371e3;
+            const toRad = (deg) => deg * Math.PI / 180;
+            const dLat = toRad(lat2 - lat1);
+            const dLon = toRad(lon2 - lon1);
+            const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        async function fetchAddressFromCoords(lat, lng, force = false) {
+            if (appState.location.isGeocoding) return;
+            const moved = getDistanceMeters(appState.location.lastGeocodedLat, appState.location.lastGeocodedLng, lat, lng);
+            if (!force && moved < 35 && appState.location.fullAddress) return;
+
+            appState.location.isGeocoding = true;
+            try {
+                const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&accept-language=id&zoom=18`;
+                const res = await fetch(url, {
+                    headers: { 'Accept': 'application/json' }
+                });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                const addr = data.address || {};
+
+                // Menyusun alamat khas Indonesia yang rapi
+                const line1Parts = [
+                    addr.road || addr.pedestrian || addr.residential || addr.amenity || addr.building,
+                    addr.house_number ? 'No. ' + addr.house_number : null,
+                    addr.neighbourhood || addr.hamlet || addr.village || addr.suburb
+                ].filter(Boolean);
+
+                const line2Parts = [
+                    addr.city_district || addr.subdistrict || addr.district,
+                    addr.city || addr.town || addr.regency || addr.county,
+                    addr.state,
+                    addr.postcode
+                ].filter(Boolean);
+
+                // Hilangkan duplikasi teks berurutan
+                const unique = (arr) => [...new Set(arr)];
+                const line1 = unique(line1Parts).join(', ');
+                const line2 = unique(line2Parts).join(', ');
+
+                const lines = [line1, line2].filter(Boolean);
+                appState.location.addressLines = lines.length > 0 ? lines : [data.display_name || 'Alamat tidak diketahui'];
+                appState.location.fullAddress = appState.location.addressLines.join(', ');
+                appState.location.lastGeocodedLat = lat;
+                appState.location.lastGeocodedLng = lng;
+            } catch (err) {
+                // Fallback jika sedang offline
+                if (!appState.location.fullAddress) {
+                    appState.location.addressLines = ['Mode Offline (Koordinat GPS aktif)'];
+                    appState.location.fullAddress = 'Mode Offline';
+                }
+            } finally {
+                appState.location.isGeocoding = false;
+                updateGPSUI();
+                updateLiveTimestamp();
+            }
+        }
+
+        function startGeolocation(forceRefresh = false) {
+            if (!('geolocation' in navigator)) {
+                appState.location.status = 'error';
+                updateGPSUI();
+                return;
+            }
+
+            if (geoWatchId !== null) {
+                navigator.geolocation.clearWatch(geoWatchId);
+            }
+
+            appState.location.status = 'searching';
+            updateGPSUI();
+
+            const onSuccess = (pos) => {
+                const { latitude, longitude, accuracy, altitude } = pos.coords;
+                appState.location.status = 'ready';
+                appState.location.lat = latitude;
+                appState.location.lng = longitude;
+                appState.location.accuracy = accuracy;
+                appState.location.altitude = altitude;
+
+                updateGPSUI();
+                updateLiveTimestamp();
+                fetchAddressFromCoords(latitude, longitude, forceRefresh);
+            };
+
+            const onError = (err) => {
+                console.warn('GPS Error:', err.message);
+                if (appState.location.lat === null) {
+                    appState.location.status = 'error';
+                    updateGPSUI();
+                    updateLiveTimestamp();
+                }
+            };
+
+            geoWatchId = navigator.geolocation.watchPosition(onSuccess, onError, {
+                enableHighAccuracy: true,
+                maximumAge: 5000,
+                timeout: 15000
+            });
+        }
+
+        function updateGPSUI() {
+            const dot = document.getElementById('gps-dot');
+            const label = document.getElementById('gps-label');
+            const manual = appState.settings.manualAddress.trim();
+
+            if (manual) {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400 shrink-0';
+                label.textContent = manual;
+            } else if (appState.location.status === 'ready') {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0';
+                label.textContent = appState.location.addressLines[0] || `${appState.location.lat.toFixed(5)}, ${appState.location.lng.toFixed(5)}`;
+            } else if (appState.location.status === 'error') {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-red-400 shrink-0';
+                label.textContent = 'GPS Nonaktif (Ketuk)';
+            } else {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 gps-pulse shrink-0';
+                label.textContent = 'Mencari GPS...';
+            }
+
+            // Perbarui detail di modal lokasi
+            const statusText = appState.location.status === 'ready' ? 'Terkunci (Aktif)' :
+                               appState.location.status === 'error' ? 'Izin ditolak / tidak tersedia' : 'Mencari satelit...';
+            document.getElementById('loc-detail-status').textContent = statusText;
+            document.getElementById('loc-detail-coords').textContent =
+                appState.location.lat !== null ? `${appState.location.lat.toFixed(6)}, ${appState.location.lng.toFixed(6)}` : '-';
+            document.getElementById('loc-detail-acc').textContent =
+                appState.location.accuracy !== null ? `±${Math.round(appState.location.accuracy)} meter` : '-';
+            document.getElementById('loc-detail-alt').textContent =
+                appState.location.altitude !== null ? `${Math.round(appState.location.altitude)} mdpl` : 'Tidak tersedia';
+            document.getElementById('loc-detail-address').textContent =
+                appState.location.fullAddress || 'Belum terdeteksi';
+        }
+
+        /**
+         * =====================================================================
+         * 7. PEMFORMATAN TANGGAL, WAKTU & DATA STAMPEL
+         * =====================================================================
+         */
+        function getTimestampData() {
+            const now = new Date();
+            const dateStr = new Intl.DateTimeFormat('id-ID', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric'
+            }).format(now);
+
+            const timeParts = new Intl.DateTimeFormat('id-ID', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false,
+                timeZoneName: 'short'
+            }).format(now).replace(/\./g, ':');
+
+            // Format nama file yang bersih: Timestamp_20261213_151045.jpg
+            const pad = (n) => String(n).padStart(2, '0');
+            const fileStamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+
+            // Menyusun baris alamat
+            const manual = appState.settings.manualAddress.trim();
+            let addressLines = [];
+            if (appState.settings.showAddress) {
+                if (manual) {
+                    addressLines = [manual];
+                } else if (appState.location.addressLines.length > 0) {
+                    addressLines = [...appState.location.addressLines];
+                } else if (appState.location.status === 'searching') {
+                    addressLines = ['Mencari alamat GPS...'];
+                }
+            }
+
+            // Menyusun baris koordinat
+            let coordLine = '';
+            if (appState.settings.showCoords && appState.location.lat !== null) {
+                const latDir = appState.location.lat >= 0 ? 'LU' : 'LS';
+                const lngDir = appState.location.lng >= 0 ? 'BT' : 'BB';
+                coordLine = `${Math.abs(appState.location.lat).toFixed(6)}° ${latDir}, ${Math.abs(appState.location.lng).toFixed(6)}° ${lngDir}`;
+                if (appState.location.altitude !== null) {
+                    coordLine += ` • ${Math.round(appState.location.altitude)}m`;
+                }
+            }
+
+            return {
+                now,
+                dateStr,
+                timeStr: timeParts,
+                fileStamp,
+                addressLines,
+                coordLine,
+                customNote: appState.settings.customNote.trim()
+            };
+        }
+
+        // Merender pratinjau langsung (WYSIWYG) di atas layar kamera
+        function updateLiveTimestamp() {
+            const data = getTimestampData();
+            const container = document.getElementById('live-stamp-container');
+            const box = document.getElementById('live-stamp-box');
+            const { position, style } = appState.settings;
+
+            // Atur posisi sudut
+            const isRight = position.includes('right');
+            const isTop = position.includes('top');
+            container.className = `absolute inset-0 pointer-events-none z-20 flex p-4 sm:p-6 transition-all duration-200 ${
+                isTop ? 'items-start pt-20 sm:pt-20' : 'items-end pb-28 sm:pb-32'
+            } ${isRight ? 'justify-end' : 'justify-start'}`;
+
+            const textAlignClass = isRight ? 'text-right' : 'text-left';
+
+            let html = '';
+            if (style === 'card') {
+                box.className = `max-w-[88%] sm:max-w-[70%] rounded-2xl bg-black/55 backdrop-blur-md border border-white/15 px-3.5 py-2.5 shadow-xl ${textAlignClass}`;
+                html += `<div class="flex items-center gap-1.5 ${isRight ? 'justify-end' : 'justify-start'} mb-0.5">
+                    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span class="font-mono font-bold text-amber-400 text-sm sm:text-base tracking-tight">${data.timeStr}</span>
+                </div>`;
+                html += `<div class="text-white font-semibold text-xs sm:text-sm">${data.dateStr}</div>`;
+                if (data.addressLines.length) {
+                    html += `<div class="text-zinc-200 text-[11px] sm:text-xs leading-snug mt-1">${data.addressLines.map(escapeHTML).join('<br>')}</div>`;
+                }
+                if (data.coordLine) {
+                    html += `<div class="font-mono text-[10px] sm:text-[11px] text-zinc-300 mt-1">${escapeHTML(data.coordLine)}</div>`;
+                }
+                if (data.customNote) {
+                    html += `<div class="text-amber-300 font-semibold text-[11px] sm:text-xs mt-1 pt-1 border-t border-white/15">${escapeHTML(data.customNote)}</div>`;
+                }
+            } else if (style === 'minimal') {
+                box.className = `max-w-[88%] sm:max-w-[70%] font-mono stamp-shadow ${textAlignClass}`;
+                html += `<div class="text-white font-bold text-xs sm:text-sm">${data.dateStr} | ${data.timeStr}</div>`;
+                if (data.addressLines.length) {
+                    html += `<div class="text-zinc-100 text-[11px] sm:text-xs leading-snug mt-0.5">${data.addressLines.map(escapeHTML).join(', ')}</div>`;
+                }
+                if (data.coordLine) {
+                    html += `<div class="text-amber-300 text-[10px] sm:text-xs mt-0.5">${escapeHTML(data.coordLine)}</div>`;
+                }
+                if (data.customNote) {
+                    html += `<div class="text-white/90 text-[11px] mt-0.5"># ${escapeHTML(data.customNote)}</div>`;
+                }
+            } else {
+                // Gaya Klasik Timestamp
+                box.className = `max-w-[88%] sm:max-w-[70%] stamp-shadow ${textAlignClass}`;
+                html += `<div class="font-mono font-extrabold text-amber-400 text-base sm:text-lg leading-tight">${data.timeStr}</div>`;
+                html += `<div class="text-white font-bold text-xs sm:text-sm leading-snug">${data.dateStr}</div>`;
+                if (data.addressLines.length) {
+                    html += `<div class="text-white/95 font-medium text-[11px] sm:text-xs leading-snug mt-1">${data.addressLines.map(escapeHTML).join('<br>')}</div>`;
+                }
+                if (data.coordLine) {
+                    html += `<div class="font-mono text-[10px] sm:text-xs text-zinc-200 mt-0.5">${escapeHTML(data.coordLine)}</div>`;
+                }
+                if (data.customNote) {
+                    html += `<div class="text-amber-300 font-bold text-xs mt-1">${escapeHTML(data.customNote)}</div>`;
+                }
+            }
+
+            box.innerHTML = html;
+        }
+
+        function escapeHTML(str) {
+            return String(str).replace(/[&<>"']/g, (m) => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        /**
+         * =====================================================================
+         * 8. KONTROL KAMERA (MEDIA DEVICES API)
+         * =====================================================================
+         */
+        async function startCamera() {
+            const video = document.getElementById('camera-video');
+            const fallback = document.getElementById('camera-fallback');
+
+            // Hentikan stream lama jika ada
+            if (appState.stream) {
+                appState.stream.getTracks().forEach(t => t.stop());
+                appState.stream = null;
+            }
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                fallback.classList.remove('hidden');
+                document.getElementById('fallback-reason').textContent =
+                    'Browser ini tidak mendukung akses kamera langsung atau tidak berjalan di HTTPS. Anda tetap bisa mengambil/memilih foto dengan tombol di bawah.';
+                return;
+            }
+
+            try {
+                const constraints = {
+                    audio: false,
+                    video: {
+                        facingMode: { ideal: appState.facingMode },
+                        width: { ideal: 1920 },
+                        height: { ideal: 1080 }
+                    }
+                };
+
+                const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                appState.stream = stream;
+                video.srcObject = stream;
+                await video.play();
+
+                fallback.classList.add('hidden');
+                applyVideoMirror();
+                checkTorchSupport(stream);
+            } catch (err) {
+                console.warn('Gagal membuka kamera:', err);
+                fallback.classList.remove('hidden');
+                document.getElementById('fallback-reason').textContent =
+                    'Akses kamera tidak diizinkan atau perangkat kamera tidak ditemukan. Klik "Aktifkan Kamera" atau gunakan tombol "Ambil / Pilih Foto".';
+            }
+        }
+
+        function applyVideoMirror() {
+            const video = document.getElementById('camera-video');
+            const shouldMirror = appState.facingMode === 'user' && appState.settings.mirrorFront;
+            video.classList.toggle('video-mirror', shouldMirror);
+        }
+
+        function checkTorchSupport(stream) {
+            const btnTorch = document.getElementById('btn-torch');
+            appState.torchSupported = false;
+            appState.torchOn = false;
+            btnTorch.classList.add('hidden');
+            btnTorch.classList.remove('flex', 'text-amber-400', 'border-amber-400');
+
+            try {
+                const track = stream.getVideoTracks()[0];
+                if (track && typeof track.getCapabilities === 'function') {
+                    const caps = track.getCapabilities();
+                    if (caps.torch) {
+                        appState.torchSupported = true;
+                        btnTorch.classList.remove('hidden');
+                        btnTorch.classList.add('flex');
+                    }
+                }
+            } catch (e) {
+                // Abaikan jika tidak didukung
+            }
+        }
+
+        async function toggleTorch() {
+            if (!appState.stream || !appState.torchSupported) return;
+            try {
+                const track = appState.stream.getVideoTracks()[0];
+                appState.torchOn = !appState.torchOn;
+                await track.applyConstraints({ advanced: [{ torch: appState.torchOn }] });
+                const btn = document.getElementById('btn-torch');
+                btn.classList.toggle('text-amber-400', appState.torchOn);
+                btn.classList.toggle('text-zinc-200', !appState.torchOn);
+            } catch (e) {
+                showToast('Lampu flash tidak dapat diaktifkan', 'error');
+            }
+        }
+
+        function applyAspectRatioUI() {
+            const stage = document.getElementById('camera-stage');
+            const btn = document.getElementById('btn-aspect');
+            const ratio = appState.settings.aspectRatio;
+            btn.textContent = ratio;
+
+            stage.style.maxWidth = '';
+            stage.style.maxHeight = '';
+            stage.style.aspectRatio = '';
+
+            if (ratio === '4:3') {
+                stage.style.aspectRatio = '3 / 4';
+                stage.style.maxHeight = '100%';
+                stage.style.maxWidth = '100%';
+            } else if (ratio === '16:9') {
+                stage.style.aspectRatio = '9 / 16';
+                stage.style.maxHeight = '100%';
+                stage.style.maxWidth = '100%';
+            } else if (ratio === '1:1') {
+                stage.style.aspectRatio = '1 / 1';
+                stage.style.maxHeight = '85dvh';
+                stage.style.maxWidth = '100vw';
+            }
+        }
+
+        /**
+         * =====================================================================
+         * 9. PEMROSESAN FOTO + RENDER STEMPEL RESOLUSI PENUH DI CANVAS
+         * =====================================================================
+         */
+        // Helper membungkus teks panjang agar tidak terpotong di Canvas
+        function wrapCanvasText(ctx, text, maxWidth) {
+            const words = text.split(' ');
+            const lines = [];
+            let currentLine = words[0] || '';
+            for (let i = 1; i < words.length; i++) {
+                const testLine = currentLine + ' ' + words[i];
+                if (ctx.measureText(testLine).width <= maxWidth) {
+                    currentLine = testLine;
+                } else {
+                    lines.push(currentLine);
+                    currentLine = words[i];
+                }
+            }
+            if (currentLine) lines.push(currentLine);
+            return lines;
+        }
+
+        async function captureAndStamp(sourceElement, isMirror = false) {
+            const canvas = document.getElementById('capture-canvas');
+            const ctx = canvas.getContext('2d');
+
+            const srcW = sourceElement.videoWidth || sourceElement.naturalWidth;
+            const srcH = sourceElement.videoHeight || sourceElement.naturalHeight;
+            if (!srcW || !srcH) {
+                showToast('Kamera belum siap, coba sesaat lagi.', 'error');
+                return;
+            }
+
+            // Hitung pemotongan (crop) sesuai rasio aspek yang dipilih
+            let cropX = 0, cropY = 0, cropW = srcW, cropH = srcH;
+            const ratio = appState.settings.aspectRatio;
+            if (ratio !== 'FULL') {
+                let targetRatio = srcW / srcH;
+                const isPortrait = window.innerHeight >= window.innerWidth;
+                if (ratio === '1:1') targetRatio = 1;
+                else if (ratio === '4:3') targetRatio = isPortrait ? 3 / 4 : 4 / 3;
+                else if (ratio === '16:9') targetRatio = isPortrait ? 9 / 16 : 16 / 9;
+
+                const srcRatio = srcW / srcH;
+                if (srcRatio > targetRatio) {
+                    cropW = srcH * targetRatio;
+                    cropX = (srcW - cropW) / 2;
+                } else {
+                    cropH = srcW / targetRatio;
+                    cropY = (srcH - cropH) / 2;
+                }
+            }
+
+            canvas.width = Math.round(cropW);
+            canvas.height = Math.round(cropH);
+
+            // 1. Gambar frame foto
+            ctx.save();
+            if (isMirror) {
+                ctx.translate(canvas.width, 0);
+                ctx.scale(-1, 1);
+            }
+            ctx.drawImage(sourceElement, cropX, cropY, cropW, cropH, 0, 0, canvas.width, canvas.height);
+            ctx.restore();
+
+            // 2. Gambar stempel Timestamp (tidak pernah terbalik meskipun kamera depan)
+            const data = getTimestampData();
+            drawTimestampOnCanvas(ctx, canvas.width, canvas.height, data);
+
+            // 3. Konversi menjadi Blob JPEG kualitas tinggi
+            canvas.toBlob(async (blob) => {
+                if (!blob) {
+                    showToast('Gagal memproses gambar.', 'error');
+                    return;
+                }
+
+                const filename = `TimeStamp_${data.fileStamp}.jpg`;
+
+                // Otomatis unduh ke galeri/folder Unduhan perangkat
+                if (appState.settings.autoDownload) {
+                    triggerBrowserDownload(blob, filename);
+                }
+
+                // Simpan ke galeri lokal offline (IndexedDB)
+                const photoRecord = {
+                    id: 'photo_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+                    filename,
+                    blob,
+                    createdAt: Date.now(),
+                    dateText: `${data.dateStr} ${data.timeStr}`,
+                    locationText: data.addressLines.join(', ') || data.coordLine || 'Tanpa Lokasi'
+                };
+
+                await savePhotoToDB(photoRecord);
+                appState.photos.unshift(photoRecord);
+                updateGalleryThumbnail();
+
+                showToast(
+                    appState.settings.autoDownload
+                        ? 'Foto disimpan otomatis ke galeri & unduhan!'
+                        : 'Foto tersimpan di galeri aplikasi!',
+                    'success'
+                );
+            }, 'image/jpeg', 0.93);
+        }
+
+        function drawTimestampOnCanvas(ctx, w, h, data) {
+            const { style, position } = appState.settings;
+            const minDim = Math.min(w, h);
+            const margin = Math.round(minDim * 0.045);
+            const maxTextWidth = Math.round(w * 0.82);
+
+            const isRight = position.includes('right');
+            const isTop = position.includes('top');
+
+            // Skala ukuran font proporsional terhadap resolusi foto
+            const sizeLg = Math.max(24, Math.round(minDim * 0.044));
+            const sizeMd = Math.max(18, Math.round(minDim * 0.030));
+            const sizeSm = Math.max(15, Math.round(minDim * 0.025));
+
+            // Menyusun daftar baris yang akan digambar beserta style masing-masing
+            const rows = [];
+
+            if (style === 'minimal') {
+                rows.push({ text: `${data.dateStr} | ${data.timeStr}`, font: `700 ${sizeMd}px "JetBrains Mono", monospace`, color: '#ffffff', lineH: sizeMd * 1.35 });
+                if (data.addressLines.length) {
+                    ctx.font = `500 ${sizeSm}px "JetBrains Mono", monospace`;
+                    wrapCanvasText(ctx, data.addressLines.join(', '), maxTextWidth).forEach(line => {
+                        rows.push({ text: line, font: `500 ${sizeSm}px "JetBrains Mono", monospace`, color: '#f4f4f5', lineH: sizeSm * 1.35 });
+                    });
+                }
+                if (data.coordLine) {
+                    rows.push({ text: data.coordLine, font: `500 ${sizeSm}px "JetBrains Mono", monospace`, color: '#fcd34d', lineH: sizeSm * 1.35 });
+                }
+                if (data.customNote) {
+                    rows.push({ text: `# ${data.customNote}`, font: `600 ${sizeSm}px "JetBrains Mono", monospace`, color: '#ffffff', lineH: sizeSm * 1.35 });
+                }
+            } else {
+                // Klasik & Kartu Modern
+                rows.push({ text: data.timeStr, font: `800 ${sizeLg}px "JetBrains Mono", monospace`, color: '#fbbf24', lineH: sizeLg * 1.25 });
+                rows.push({ text: data.dateStr, font: `700 ${sizeMd}px "Inter", sans-serif`, color: '#ffffff', lineH: sizeMd * 1.32 });
+
+                if (data.addressLines.length) {
+                    ctx.font = `500 ${sizeSm}px "Inter", sans-serif`;
+                    data.addressLines.forEach(addrLine => {
+                        wrapCanvasText(ctx, addrLine, maxTextWidth).forEach(wrapped => {
+                            rows.push({ text: wrapped, font: `500 ${sizeSm}px "Inter", sans-serif`, color: '#f4f4f5', lineH: sizeSm * 1.32 });
+                        });
+                    });
+                }
+
+                if (data.coordLine) {
+                    rows.push({ text: data.coordLine, font: `500 ${Math.round(sizeSm * 0.92)}px "JetBrains Mono", monospace`, color: '#e4e4e7', lineH: sizeSm * 1.35 });
+                }
+
+                if (data.customNote) {
+                    ctx.font = `700 ${sizeSm}px "Inter", sans-serif`;
+                    wrapCanvasText(ctx, data.customNote, maxTextWidth).forEach(line => {
+                        rows.push({ text: line, font: `700 ${sizeSm}px "Inter", sans-serif`, color: '#fcd34d', lineH: sizeSm * 1.38 });
+                    });
+                }
+            }
+
+            // Menghitung dimensi kotak total
+            let blockWidth = 0;
+            let blockHeight = 0;
+            rows.forEach(r => {
+                ctx.font = r.font;
+                const measured = ctx.measureText(r.text).width;
+                if (measured > blockWidth) blockWidth = measured;
+                blockHeight += r.lineH;
+            });
+
+            const padX = style === 'card' ? Math.round(minDim * 0.032) : 0;
+            const padY = style === 'card' ? Math.round(minDim * 0.025) : 0;
+
+            const boxW = blockWidth + padX * 2;
+            const boxH = blockHeight + padY * 2;
+
+            const boxX = isRight ? (w - margin - boxW) : margin;
+            const boxY = isTop ? margin : (h - margin - boxH);
+
+            // Gambar latar belakang kartu jika mode 'card'
+            ctx.save();
+            if (style === 'card') {
+                const radius = Math.round(minDim * 0.025);
+                ctx.fillStyle = 'rgba(9, 9, 11, 0.68)';
+                ctx.beginPath();
+                ctx.roundRect(boxX, boxY, boxW, boxH, radius);
+                ctx.fill();
+
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+                ctx.lineWidth = Math.max(1.5, minDim * 0.002);
+                ctx.stroke();
+
+                // Garis aksen amber vertikal di tepi kartu
+                const barW = Math.max(4, Math.round(minDim * 0.008));
+                ctx.fillStyle = '#fbbf24';
+                const barX = isRight ? (boxX + boxW - barW) : boxX;
+                ctx.beginPath();
+                ctx.roundRect(barX, boxY + padY * 0.5, barW, boxH - padY, barW / 2);
+                ctx.fill();
+            } else {
+                // Bayangan lembut di belakang teks agar terbaca di foto terang/gelap
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.92)';
+                ctx.shadowBlur = Math.max(6, Math.round(minDim * 0.012));
+                ctx.shadowOffsetX = 0;
+                ctx.shadowOffsetY = Math.max(2, Math.round(minDim * 0.003));
+            }
+
+            // Render tiap baris teks
+            ctx.textAlign = isRight ? 'right' : 'left';
+            ctx.textBaseline = 'top';
+
+            const textAnchorX = isRight ? (boxX + boxW - padX - (style === 'card' ? Math.round(minDim * 0.01) : 0))
+                                        : (boxX + padX + (style === 'card' ? Math.round(minDim * 0.01) : 0));
+            let cursorY = boxY + padY;
+
+            rows.forEach(r => {
+                ctx.font = r.font;
+                ctx.fillStyle = r.color;
+                ctx.fillText(r.text, textAnchorX, cursorY);
+                cursorY += r.lineH;
+            });
+
+            ctx.restore();
+        }
+
+        function triggerBrowserDownload(blob, filename) {
+            try {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
+            } catch (err) {
+                console.error('Gagal mengunduh otomatis:', err);
+            }
+        }
+
+        function triggerShutterFlash() {
+            const flash = document.getElementById('shutter-flash');
+            flash.classList.remove('flash-active');
+            void flash.offsetWidth; // Force reflow
+            flash.classList.add('flash-active');
+        }
+
+        /**
+         * =====================================================================
+         * 10. UI GALERI & LIGHTBOX (SIMPAN, BAGIKAN, HAPUS)
+         * =====================================================================
+         */
+        let currentThumbUrl = null;
+
+        function updateGalleryThumbnail() {
+            const thumb = document.getElementById('gallery-thumb');
+            const placeholder = document.getElementById('gallery-placeholder-icon');
+            const badge = document.getElementById('gallery-count-badge');
+
+            if (currentThumbUrl) {
+                URL.revokeObjectURL(currentThumbUrl);
+                currentThumbUrl = null;
+            }
+
+            if (appState.photos.length > 0) {
+                currentThumbUrl = URL.createObjectURL(appState.photos[0].blob);
+                thumb.src = currentThumbUrl;
+                thumb.classList.remove('hidden');
+                placeholder.classList.add('hidden');
+                badge.textContent = appState.photos.length > 99 ? '99+' : appState.photos.length;
+                badge.classList.remove('hidden');
+            } else {
+                thumb.classList.add('hidden');
+                placeholder.classList.remove('hidden');
+                badge.classList.add('hidden');
+            }
+        }
+
+        let galleryObjectUrls = [];
+
+        function renderGalleryGrid() {
+            // Bersihkan ObjectURL lama agar memori hemat
+            galleryObjectUrls.forEach(u => URL.revokeObjectURL(u));
+            galleryObjectUrls = [];
+
+            const grid = document.getElementById('gallery-grid');
+            const empty = document.getElementById('gallery-empty');
+            const subtitle = document.getElementById('gallery-subtitle');
+            const btnClear = document.getElementById('btn-clear-gallery');
+
+            subtitle.textContent = `${appState.photos.length} foto tersimpan lokal`;
+            grid.innerHTML = '';
+
+            if (appState.photos.length === 0) {
+                grid.classList.add('hidden');
+                empty.classList.remove('hidden');
+                btnClear.classList.add('hidden');
+                return;
+            }
+
+            grid.classList.remove('hidden');
+            empty.classList.add('hidden');
+            btnClear.classList.remove('hidden');
+
+            appState.photos.forEach(photo => {
+                const url = URL.createObjectURL(photo.blob);
+                galleryObjectUrls.push(url);
+
+                const card = document.createElement('button');
+                card.className = 'group relative aspect-[3/4] rounded-2xl overflow-hidden bg-zinc-900 border border-white/10 focus:outline-none active:scale-95 transition';
+                card.innerHTML = `
+                    <img src="${url}" alt="${escapeHTML(photo.filename)}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
+                    <div class="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/85 via-black/40 to-transparent text-left">
+                        <p class="text-[10px] font-mono text-amber-400 truncate">${escapeHTML(photo.dateText)}</p>
+                        <p class="text-[10px] text-zinc-200 truncate">${escapeHTML(photo.locationText)}</p>
+                    </div>
+                `;
+                card.addEventListener('click', () => openLightbox(photo));
+                grid.appendChild(card);
+            });
+        }
+
+        let activeLightboxUrl = null;
+
+        function openLightbox(photo) {
+            appState.activeLightboxPhoto = photo;
+            if (activeLightboxUrl) URL.revokeObjectURL(activeLightboxUrl);
+            activeLightboxUrl = URL.createObjectURL(photo.blob);
+
+            document.getElementById('lightbox-img').src = activeLightboxUrl;
+            document.getElementById('lightbox-filename').textContent = photo.filename;
+            document.getElementById('modal-lightbox').classList.remove('hidden');
+        }
+
+        function closeLightbox() {
+            document.getElementById('modal-lightbox').classList.add('hidden');
+            appState.activeLightboxPhoto = null;
+        }
+
+        async function shareActivePhoto() {
+            const photo = appState.activeLightboxPhoto;
+            if (!photo) return;
+
+            try {
+                const file = new File([photo.blob], photo.filename, { type: 'image/jpeg' });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({
+                        title: 'Foto TimeStamp Cam',
+                        text: `${photo.dateText} - ${photo.locationText}`,
+                        files: [file]
+                    });
+                } else {
+                    triggerBrowserDownload(photo.blob, photo.filename);
+                    showToast('Browser tidak mendukung berbagi langsung. Foto diunduh.', 'info');
+                }
+            } catch (err) {
+                if (err.name !== 'AbortError') {
+                    showToast('Gagal membagikan foto.', 'error');
+                }
+            }
+        }
+
+        /**
+         * =====================================================================
+         * 11. SINKRONISASI KONTROL PENGATURAN & EVENT LISTENERS
+         * =====================================================================
+         */
+        function syncSettingsUI() {
+            const s = appState.settings;
+
+            // Gaya Stempel
+            document.querySelectorAll('.style-opt').forEach(btn => {
+                const active = btn.dataset.style === s.style;
+                btn.className = `style-opt py-2.5 px-3 rounded-xl border text-xs font-semibold transition ${
+                    active ? 'bg-amber-500 border-amber-400 text-zinc-950' : 'bg-zinc-900 border-zinc-700 text-zinc-300 hover:bg-zinc-800'
+                }`;
+            });
+
+            // Posisi Stempel
+            document.querySelectorAll('.pos-opt').forEach(btn => {
+                const active = btn.dataset.pos === s.position;
+                btn.className = `pos-opt py-2.5 px-3 rounded-xl border text-xs font-semibold transition ${
+                    active ? 'bg-amber-500 border-amber-400 text-zinc-950' : 'bg-zinc-900 border-zinc-700 text-zinc-300 hover:bg-zinc-800'
+                }`;
+            });
+
+            document.getElementById('input-custom-note').value = s.customNote;
+            document.getElementById('input-manual-address').value = s.manualAddress;
+            document.getElementById('toggle-autodownload').checked = s.autoDownload;
+            document.getElementById('toggle-address').checked = s.showAddress;
+            document.getElementById('toggle-coords').checked = s.showCoords;
+            document.getElementById('toggle-sound').checked = s.soundEnabled;
+            document.getElementById('toggle-mirror').checked = s.mirrorFront;
+
+            // Grid overlay
+            document.getElementById('grid-overlay').classList.toggle('hidden', !s.showGrid);
+            document.getElementById('btn-grid').classList.toggle('text-amber-400', s.showGrid);
+
+            applyAspectRatioUI();
+            applyVideoMirror();
+            updateGPSUI();
+            updateLiveTimestamp();
+        }
+
+        function bindEvents() {
+            // Tombol Jepret (Shutter)
+            document.getElementById('btn-shutter').addEventListener('click', () => {
+                const video = document.getElementById('camera-video');
+                if (!appState.stream || video.readyState < 2) {
+                    // Jika kamera live tidak aktif, buka picker kamera HP
+                    document.getElementById('file-input').click();
+                    return;
+                }
+                playShutterSound();
+                triggerShutterFlash();
+                const isMirror = appState.facingMode === 'user' && appState.settings.mirrorFront;
+                captureAndStamp(video, isMirror);
+            });
+
+            // Balik Kamera Depan / Belakang
+            document.getElementById('btn-flip').addEventListener('click', () => {
+                appState.facingMode = appState.facingMode === 'environment' ? 'user' : 'environment';
+                startCamera();
+                showToast(appState.facingMode === 'user' ? 'Kamera Depan' : 'Kamera Belakang', 'info');
+            });
+
+            // Rasio Aspek
+            const ratios = ['FULL', '4:3', '16:9', '1:1'];
+            document.getElementById('btn-aspect').addEventListener('click', () => {
+                const idx = ratios.indexOf(appState.settings.aspectRatio);
+                appState.settings.aspectRatio = ratios[(idx + 1) % ratios.length];
+                saveSettings();
+                applyAspectRatioUI();
+                showToast(`Rasio foto: ${appState.settings.aspectRatio}`, 'info');
+            });
+
+            // Garis Bantu Grid 3x3
+            document.getElementById('btn-grid').addEventListener('click', () => {
+                appState.settings.showGrid = !appState.settings.showGrid;
+                saveSettings();
+                syncSettingsUI();
+            });
+
+            // Lampu Flash
+            document.getElementById('btn-torch').addEventListener('click', toggleTorch);
+
+            // Tombol Fallback / Import Foto dari Galeri
+            const openFilePicker = () => document.getElementById('file-input').click();
+            document.getElementById('btn-import-photo').addEventListener('click', openFilePicker);
+            document.getElementById('btn-fallback-upload').addEventListener('click', openFilePicker);
+            document.getElementById('btn-retry-camera').addEventListener('click', startCamera);
+
+            document.getElementById('file-input').addEventListener('change', (e) => {
+                const file = e.target.files && e.target.files[0];
+                if (!file) return;
+                const img = new Image();
+                const url = URL.createObjectURL(file);
+                img.onload = () => {
+                    playShutterSound();
+                    triggerShutterFlash();
+                    captureAndStamp(img, false);
+                    URL.revokeObjectURL(url);
+                };
+                img.onerror = () => {
+                    showToast('Gagal membaca file gambar.', 'error');
+                    URL.revokeObjectURL(url);
+                };
+                img.src = url;
+                e.target.value = '';
+            });
+
+            // Modal Pengaturan
+            document.getElementById('btn-settings').addEventListener('click', () => {
+                syncSettingsUI();
+                document.getElementById('modal-settings').classList.remove('hidden');
+            });
+            document.getElementById('close-settings').addEventListener('click', () => {
+                document.getElementById('modal-settings').classList.add('hidden');
+            });
+
+            document.querySelectorAll('.style-opt').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    appState.settings.style = btn.dataset.style;
+                    saveSettings();
+                    syncSettingsUI();
+                });
+            });
+
+            document.querySelectorAll('.pos-opt').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    appState.settings.position = btn.dataset.pos;
+                    saveSettings();
+                    syncSettingsUI();
+                });
+            });
+
+            document.getElementById('input-custom-note').addEventListener('input', (e) => {
+                appState.settings.customNote = e.target.value;
+                saveSettings();
+                updateLiveTimestamp();
+            });
+
+            const toggleMap = [
+                ['toggle-autodownload', 'autoDownload'],
+                ['toggle-address', 'showAddress'],
+                ['toggle-coords', 'showCoords'],
+                ['toggle-sound', 'soundEnabled'],
+                ['toggle-mirror', 'mirrorFront']
+            ];
+            toggleMap.forEach(([elId, key]) => {
+                document.getElementById(elId).addEventListener('change', (e) => {
+                    appState.settings[key] = e.target.checked;
+                    saveSettings();
+                    syncSettingsUI();
+                });
+            });
+
+            // Modal Lokasi GPS
+            document.getElementById('btn-gps-status').addEventListener('click', () => {
+                document.getElementById('input-manual-address').value = appState.settings.manualAddress;
+                updateGPSUI();
+                document.getElementById('modal-location').classList.remove('hidden');
+            });
+            document.getElementById('close-location').addEventListener('click', () => {
+                document.getElementById('modal-location').classList.add('hidden');
+            });
+            document.getElementById('btn-refresh-gps').addEventListener('click', () => {
+                showToast('Menyegarkan sinyal GPS...', 'info');
+                startGeolocation(true);
+            });
+            document.getElementById('btn-save-location').addEventListener('click', () => {
+                appState.settings.manualAddress = document.getElementById('input-manual-address').value.trim();
+                saveSettings();
+                updateGPSUI();
+                updateLiveTimestamp();
+                document.getElementById('modal-location').classList.add('hidden');
+                showToast('Pengaturan lokasi diperbarui!', 'success');
+            });
+
+            // Modal Galeri
+            document.getElementById('btn-gallery').addEventListener('click', () => {
+                renderGalleryGrid();
+                document.getElementById('modal-gallery').classList.remove('hidden');
+            });
+            document.getElementById('close-gallery').addEventListener('click', () => {
+                document.getElementById('modal-gallery').classList.add('hidden');
+            });
+            document.getElementById('btn-clear-gallery').addEventListener('click', () => {
+                openConfirmModal(
+                    'Hapus Semua Foto?',
+                    'Semua foto di galeri lokal aplikasi akan dihapus. Foto yang sudah terunduh ke perangkat Anda tetap aman.',
+                    async () => {
+                        await clearAllPhotosDB();
+                        appState.photos = [];
+                        updateGalleryThumbnail();
+                        renderGalleryGrid();
+                        showToast('Galeri lokal dikosongkan.', 'info');
+                    }
+                );
+            });
+
+            // Lightbox Actions
+            document.getElementById('close-lightbox').addEventListener('click', closeLightbox);
+            document.getElementById('btn-lb-download').addEventListener('click', () => {
+                if (!appState.activeLightboxPhoto) return;
+                triggerBrowserDownload(appState.activeLightboxPhoto.blob, appState.activeLightboxPhoto.filename);
+                showToast('Foto diunduh ke perangkat!', 'success');
+            });
+            document.getElementById('btn-lb-share').addEventListener('click', shareActivePhoto);
+            document.getElementById('btn-lb-delete').addEventListener('click', () => {
+                const photo = appState.activeLightboxPhoto;
+                if (!photo) return;
+                openConfirmModal('Hapus Foto Ini?', 'Foto ini akan dihapus dari galeri lokal aplikasi.', async () => {
+                    await deletePhotoFromDB(photo.id);
+                    appState.photos = appState.photos.filter(p => p.id !== photo.id);
+                    closeLightbox();
+                    updateGalleryThumbnail();
+                    renderGalleryGrid();
+                    showToast('Foto dihapus.', 'info');
+                });
+            });
+
+            // Modal Konfirmasi
+            document.getElementById('confirm-cancel').addEventListener('click', () => {
+                document.getElementById('modal-confirm').classList.add('hidden');
+                appState.confirmCallback = null;
+            });
+            document.getElementById('confirm-ok').addEventListener('click', async () => {
+                document.getElementById('modal-confirm').classList.add('hidden');
+                if (typeof appState.confirmCallback === 'function') {
+                    await appState.confirmCallback();
+                }
+                appState.confirmCallback = null;
+            });
+
+            // Modal PWA Install
+            document.getElementById('btn-pwa-install').addEventListener('click', () => {
+                document.getElementById('modal-pwa').classList.remove('hidden');
+            });
+            document.getElementById('close-pwa').addEventListener('click', () => {
+                document.getElementById('modal-pwa').classList.add('hidden');
+            });
+            document.getElementById('btn-trigger-install').addEventListener('click', async () => {
+                if (!appState.deferredInstallPrompt) return;
+                appState.deferredInstallPrompt.prompt();
+                const result = await appState.deferredInstallPrompt.userChoice;
+                if (result.outcome === 'accepted') {
+                    document.getElementById('modal-pwa').classList.add('hidden');
+                }
+                appState.deferredInstallPrompt = null;
+            });
+
+            // Tutup modal jika mengklik backdrop gelap
+            ['modal-settings', 'modal-location', 'modal-pwa'].forEach(id => {
+                const el = document.getElementById(id);
+                el.addEventListener('click', (e) => {
+                    if (e.target === el) el.classList.add('hidden');
+                });
+            });
+
+            // Pintasan keyboard (Spasi / Enter untuk memotret di desktop)
+            window.addEventListener('keydown', (e) => {
+                const anyModalOpen = !document.getElementById('modal-settings').classList.contains('hidden') ||
+                                     !document.getElementById('modal-location').classList.contains('hidden') ||
+                                     !document.getElementById('modal-gallery').classList.contains('hidden') ||
+                                     !document.getElementById('modal-pwa').classList.contains('hidden');
+                if (!anyModalOpen && e.code === 'Space') {
+                    e.preventDefault();
+                    document.getElementById('btn-shutter').click();
+                }
+            });
+        }
+
+        /**
+         * =====================================================================
+         * 12. BOOTSTRAP APLIKASI SAAT HALAMAN SELESAI DIMUAT
+         * =====================================================================
+         */
+        window.onload = async function () {
+            initSingleFilePWA();
+            loadSettings();
+            bindEvents();
+            syncSettingsUI();
+
+            // Muat riwayat foto dari IndexedDB
+            appState.photos = await loadPhotosFromDB();
+            updateGalleryThumbnail();
+
+            // Mulai jam real-time setiap detik
+            updateLiveTimestamp();
+            setInterval(updateLiveTimestamp, 1000);
+
+            // Mulai pelacakan GPS & kamera
+            startGeolocation();
+            startCamera();
+        };
+    </script>
+</body>
+</html>
