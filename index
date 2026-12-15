@@ -162,6 +162,49 @@
         .gps-pulse {
             animation: gpsPulse 1.6s infinite ease-in-out;
         }
+
+        /* =========================================================
+           ADAPTASI LAYOUT ROTASI OTOMATIS (MODE LANDSCAPE PONSEL)
+           ========================================================= */
+        body.is-landscape #top-hud {
+            right: 104px;
+            padding-top: max(10px, env(safe-area-inset-top));
+            padding-left: max(16px, env(safe-area-inset-left));
+            padding-bottom: 12px;
+        }
+
+        body.is-landscape #bottom-hud {
+            top: 0;
+            bottom: 0;
+            left: auto;
+            right: 0;
+            width: 104px;
+            height: 100%;
+            padding: 16px max(12px, env(safe-area-inset-right)) 16px 10px;
+            background: linear-gradient(to left, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0.5), transparent);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        body.is-landscape #bottom-hud-inner {
+            flex-direction: column-reverse;
+            height: 100%;
+            max-height: 320px;
+            width: 100%;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        body.is-landscape #right-controls {
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        body.is-landscape .shutter-outer {
+            width: 68px;
+            height: 68px;
+        }
     </style>
 </head>
 <body class="bg-obsidian text-white flex flex-col justify-between relative overflow-hidden">
@@ -219,7 +262,7 @@
     <!-- =========================================================
          BAR KONTROL ATAS (TOP HUD)
          ========================================================= -->
-    <header class="fixed top-0 left-0 right-0 z-30 safe-top px-3 sm:px-5 pb-4 bg-gradient-to-b from-black/80 via-black/40 to-transparent pointer-events-none">
+    <header id="top-hud" class="fixed top-0 left-0 right-0 z-30 safe-top px-3 sm:px-5 pb-4 bg-gradient-to-b from-black/80 via-black/40 to-transparent pointer-events-none transition-all duration-300">
         <div class="max-w-3xl mx-auto flex items-center justify-between gap-2 pointer-events-auto">
             
             <!-- Status GPS Pill (Bisa diklik untuk refresh / edit lokasi manual) -->
@@ -270,14 +313,14 @@
     <!-- =========================================================
          BAR KONTROL BAWAH (SHUTTER, GALERI, BALIK KAMERA)
          ========================================================= -->
-    <footer class="fixed bottom-0 left-0 right-0 z-30 safe-bottom pt-6 px-5 bg-gradient-to-t from-black/90 via-black/55 to-transparent pointer-events-none">
-        <div class="max-w-md mx-auto flex items-center justify-between pointer-events-auto">
+    <footer id="bottom-hud" class="fixed bottom-0 left-0 right-0 z-30 safe-bottom pt-6 px-5 bg-gradient-to-t from-black/90 via-black/55 to-transparent pointer-events-none transition-all duration-300">
+        <div id="bottom-hud-inner" class="max-w-md mx-auto flex items-center justify-between pointer-events-auto">
             
             <!-- Tombol Galeri Lokal (Thumbnail Foto Terakhir) -->
             <button id="btn-gallery" title="Buka Galeri Foto" class="relative w-14 h-14 rounded-2xl glass-pill overflow-hidden flex items-center justify-center hover:border-amber-400/60 active:scale-95 transition">
                 <img id="gallery-thumb" src="" alt="Galeri" class="hidden w-full h-full object-cover">
                 <svg id="gallery-placeholder-icon" class="w-6 h-6 text-zinc-300" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375 0 11-.75 0 .375.375 0 01.75 0z"/>
                 </svg>
                 <span id="gallery-count-badge" class="hidden absolute top-1 right-1 bg-amber-500 text-zinc-950 text-[10px] font-extrabold px-1.5 py-0.2 rounded-full leading-tight shadow">0</span>
             </button>
@@ -290,7 +333,7 @@
             </div>
 
             <!-- Kontrol Kanan: Balik Kamera & Stempel Foto Galeri -->
-            <div class="flex items-center gap-2">
+            <div id="right-controls" class="flex items-center gap-2">
                 <!-- Import/Stempel Foto dari HP -->
                 <button id="btn-import-photo" title="Stempel Foto dari Galeri" class="w-11 h-11 rounded-full glass-pill flex items-center justify-center text-zinc-200 hover:bg-zinc-800/80 active:scale-95 transition">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
@@ -400,6 +443,14 @@
                             <span class="text-xs text-zinc-400">Hasil selfie sesuai pratinjau (teks tetap terbaca)</span>
                         </div>
                         <input id="toggle-mirror" type="checkbox" class="w-5 h-5 accent-amber-500 rounded cursor-pointer">
+                    </label>
+
+                    <label class="flex items-center justify-between p-3 rounded-xl bg-white/5 cursor-pointer">
+                        <div>
+                            <span class="text-sm font-medium text-white block">Rotasi Otomatis Layar</span>
+                            <span class="text-xs text-zinc-400">Otomatis putar tampilan kamera saat ponsel miring/dibuka</span>
+                        </div>
+                        <input id="toggle-autorotate" type="checkbox" class="w-5 h-5 accent-amber-500 rounded cursor-pointer">
                     </label>
                 </div>
             </div>
@@ -557,9 +608,11 @@
 
             <div class="p-3.5 rounded-2xl bg-zinc-900/90 border border-zinc-800 space-y-2.5 text-xs text-zinc-300 leading-relaxed">
                 <p class="font-semibold text-white">Cara memasang PWA di HP Anda:</p>
-                <p><strong class="text-amber-400">Android (Chrome):</strong> Ketuk ikon menu titik tiga (⋮) di pojok kanan atas, lalu pilih <em>"Tambahkan ke layar utama"</em> atau <em>"Instal aplikasi"</em>.</p>
+                <p><strong class="text-amber-400">Android (Chrome):</strong> Ketuk ikon menu titik tiga (⋮) di pojok kanan atas, lalu pilih <em>"Tambahkan ke layar utama"</em> &rarr; <em>"Buat pintasan / Instal"</em>.</p>
                 <p><strong class="text-amber-400">iOS (Safari):</strong> Ketuk ikon Bagikan (kotak dengan panah ke atas) di bagian bawah, lalu pilih <em>"Tambahkan ke Layar Utama"</em>.</p>
-                <p class="text-[11px] text-zinc-500 pt-1 border-t border-zinc-800">Tips: Jalankan file HTML ini melalui HTTPS (seperti GitHub Pages, Netlify, atau Vercel) agar fitur GPS, Kamera, dan Install PWA bekerja maksimal di semua browser.</p>
+                <p class="text-[11px] text-zinc-400 pt-1.5 border-t border-zinc-800">
+                    <strong class="text-amber-300">Info GitHub Pages:</strong> Jika sebelumnya instalasi sempat macet, hapus data situs (Clear Site Data) di Chrome lalu muat ulang halaman sebelum memasang ulang. Untuk instalasi mode <em>WebAPK penuh</em> di Android, Chrome membutuhkan file fisik <code class="text-zinc-200">manifest.json</code> &amp; <code class="text-zinc-200">sw.js</code> terpisah di repositori.
+                </p>
             </div>
         </div>
     </div>
@@ -575,79 +628,100 @@
     <script>
         /**
          * =====================================================================
-         * 1. INISIALISASI PWA SINGLE-FILE (DYNAMIC ICON & MANIFEST)
+         * 1. INISIALISASI PWA SINGLE-FILE (DYNAMIC ICON & DATA URI MANIFEST)
          * =====================================================================
          */
+        function generateAppIconPng(size) {
+            const iconCanvas = document.createElement('canvas');
+            iconCanvas.width = size;
+            iconCanvas.height = size;
+            const ctx = iconCanvas.getContext('2d');
+            const s = size / 512;
+
+            // Latar belakang gelap dengan sudut membulat
+            const grad = ctx.createLinearGradient(0, 0, size, size);
+            grad.addColorStop(0, '#18181b');
+            grad.addColorStop(1, '#09090b');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.roundRect(0, 0, size, size, 112 * s);
+            ctx.fill();
+
+            // Bingkai aksen amber
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = Math.max(4, 18 * s);
+            ctx.beginPath();
+            ctx.roundRect(32 * s, 32 * s, 448 * s, 448 * s, 86 * s);
+            ctx.stroke();
+
+            // Ikon lensa kamera di tengah
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath();
+            ctx.arc(256 * s, 232 * s, 86 * s, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#09090b';
+            ctx.beginPath();
+            ctx.arc(256 * s, 232 * s, 52 * s, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#fbbf24';
+            ctx.beginPath();
+            ctx.arc(276 * s, 212 * s, 16 * s, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Teks timestamp di bagian bawah ikon
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `bold ${Math.round(44 * s)}px monospace`;
+            ctx.textAlign = 'center';
+            ctx.fillText('TIMESTAMP', 256 * s, 395 * s);
+
+            return iconCanvas.toDataURL('image/png');
+        }
+
         function initSingleFilePWA() {
             try {
-                // Membuat ikon PNG 512x512 secara dinamis menggunakan Canvas agar tidak butuh file eksternal
-                const iconCanvas = document.createElement('canvas');
-                iconCanvas.width = 512;
-                iconCanvas.height = 512;
-                const ctx = iconCanvas.getContext('2d');
+                // Membuat ikon PNG sesuai ukuran asli (192x192 dan 512x512) agar lolos validasi Chrome
+                const icon192 = generateAppIconPng(192);
+                const icon512 = generateAppIconPng(512);
 
-                // Latar belakang gelap dengan sudut membulat
-                const grad = ctx.createLinearGradient(0, 0, 512, 512);
-                grad.addColorStop(0, '#18181b');
-                grad.addColorStop(1, '#09090b');
-                ctx.fillStyle = grad;
-                ctx.beginPath();
-                ctx.roundRect(0, 0, 512, 512, 112);
-                ctx.fill();
+                document.getElementById('pwa-icon').href = icon192;
+                document.getElementById('pwa-apple-icon').href = icon512;
 
-                // Bingkai aksen amber
-                ctx.strokeStyle = '#f59e0b';
-                ctx.lineWidth = 18;
-                ctx.beginPath();
-                ctx.roundRect(32, 32, 448, 448, 86);
-                ctx.stroke();
+                // Normalisasi URL agar kompatibel dengan subpath GitHub Pages (https://user.github.io/repo/)
+                const cleanUrl = new URL(window.location.href);
+                cleanUrl.hash = '';
+                cleanUrl.search = '';
+                const startUrl = cleanUrl.href;
+                const scopeUrl = new URL('./', startUrl).href;
 
-                // Ikon lensa kamera di tengah
-                ctx.fillStyle = '#f59e0b';
-                ctx.beginPath();
-                ctx.arc(256, 232, 86, 0, Math.PI * 2);
-                ctx.fill();
-
-                ctx.fillStyle = '#09090b';
-                ctx.beginPath();
-                ctx.arc(256, 232, 52, 0, Math.PI * 2);
-                ctx.fill();
-
-                ctx.fillStyle = '#fbbf24';
-                ctx.beginPath();
-                ctx.arc(276, 212, 16, 0, Math.PI * 2);
-                ctx.fill();
-
-                // Bar teks timestamp di bagian bawah ikon
-                ctx.fillStyle = '#ffffff';
-                ctx.font = 'bold 44px monospace';
-                ctx.textAlign = 'center';
-                ctx.fillText('TIMESTAMP', 256, 395);
-
-                const iconDataUrl = iconCanvas.toDataURL('image/png');
-                document.getElementById('pwa-icon').href = iconDataUrl;
-                document.getElementById('pwa-apple-icon').href = iconDataUrl;
-
-                // Membuat Web App Manifest dinamis secara inline
+                // Menggunakan orientation: 'any' agar PWA mendukung rotasi otomatis penuh
                 const manifestObj = {
+                    id: startUrl,
                     name: 'TimeStamp Cam - Kamera Lokasi & Waktu',
                     short_name: 'TimeStamp Cam',
                     description: 'Kamera PWA dengan stempel tanggal, waktu, dan lokasi GPS otomatis tersimpan ke galeri.',
-                    start_url: window.location.href,
+                    start_url: startUrl,
+                    scope: scopeUrl,
                     display: 'standalone',
-                    orientation: 'portrait',
+                    display_override: ['standalone', 'minimal-ui'],
+                    orientation: 'any',
                     background_color: '#09090b',
                     theme_color: '#09090b',
                     icons: [
-                        { src: iconDataUrl, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
-                        { src: iconDataUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+                        { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any' },
+                        { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any' },
+                        { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'maskable' }
                     ]
                 };
 
-                const manifestStr = JSON.stringify(manifestObj);
-                const manifestBlob = new Blob([manifestStr], { type: 'application/manifest+json' });
-                const manifestUrl = URL.createObjectURL(manifestBlob);
-                document.getElementById('pwa-manifest').href = manifestUrl;
+                // Menggunakan Data URI Base64 (bukan blob:) agar tidak menggantung/gagal saat instalasi PWA
+                const manifestJson = JSON.stringify(manifestObj);
+                const bytes = new TextEncoder().encode(manifestJson);
+                let binary = '';
+                bytes.forEach((b) => { binary += String.fromCharCode(b); });
+                const manifestDataUri = 'data:application/manifest+json;base64,' + btoa(binary);
+                document.getElementById('pwa-manifest').href = manifestDataUri;
 
                 // Menangkap event beforeinstallprompt dari browser (Android/Desktop Chrome)
                 window.addEventListener('beforeinstallprompt', (e) => {
@@ -680,6 +754,7 @@
             showCoords: true,
             soundEnabled: true,
             mirrorFront: true,
+            autoRotate: true,
             showGrid: false,
             aspectRatio: 'FULL',    // 'FULL' | '4:3' | '16:9' | '1:1'
             customNote: '',
@@ -1124,13 +1199,19 @@
             const container = document.getElementById('live-stamp-container');
             const box = document.getElementById('live-stamp-box');
             const { position, style } = appState.settings;
+            const isMobileLandscape = document.body.classList.contains('is-landscape');
 
-            // Atur posisi sudut
+            // Atur posisi sudut & jarak aman agar tidak tertutup tombol HUD di Portrait maupun Landscape
             const isRight = position.includes('right');
             const isTop = position.includes('top');
-            container.className = `absolute inset-0 pointer-events-none z-20 flex p-4 sm:p-6 transition-all duration-200 ${
-                isTop ? 'items-start pt-20 sm:pt-20' : 'items-end pb-28 sm:pb-32'
-            } ${isRight ? 'justify-end' : 'justify-start'}`;
+            const verticalPad = isMobileLandscape
+                ? (isTop ? 'items-start pt-16 pb-4' : 'items-end pb-4 pt-16')
+                : (isTop ? 'items-start pt-20 sm:pt-20' : 'items-end pb-28 sm:pb-32');
+            const horizontalPad = isMobileLandscape
+                ? (isRight ? 'justify-end pr-28 pl-4' : 'justify-start pl-5 pr-28')
+                : (isRight ? 'justify-end' : 'justify-start');
+
+            container.className = `absolute inset-0 pointer-events-none z-20 flex p-4 sm:p-6 transition-all duration-200 ${verticalPad} ${horizontalPad}`;
 
             const textAlignClass = isRight ? 'text-right' : 'text-left';
 
@@ -1282,6 +1363,7 @@
             const stage = document.getElementById('camera-stage');
             const btn = document.getElementById('btn-aspect');
             const ratio = appState.settings.aspectRatio;
+            const isLandscape = window.innerWidth > window.innerHeight;
             btn.textContent = ratio;
 
             stage.style.maxWidth = '';
@@ -1289,18 +1371,48 @@
             stage.style.aspectRatio = '';
 
             if (ratio === '4:3') {
-                stage.style.aspectRatio = '3 / 4';
+                stage.style.aspectRatio = isLandscape ? '4 / 3' : '3 / 4';
                 stage.style.maxHeight = '100%';
                 stage.style.maxWidth = '100%';
             } else if (ratio === '16:9') {
-                stage.style.aspectRatio = '9 / 16';
+                stage.style.aspectRatio = isLandscape ? '16 / 9' : '9 / 16';
                 stage.style.maxHeight = '100%';
                 stage.style.maxWidth = '100%';
             } else if (ratio === '1:1') {
                 stage.style.aspectRatio = '1 / 1';
-                stage.style.maxHeight = '85dvh';
+                stage.style.maxHeight = isLandscape ? '92dvh' : '85dvh';
                 stage.style.maxWidth = '100vw';
             }
+        }
+
+        /**
+         * =====================================================================
+         * 8B. MANAJEMEN ROTASI OTOMATIS & ADAPTASI LAYAR
+         * =====================================================================
+         */
+        function applyAutoRotateLock() {
+            try {
+                if (!screen.orientation) return;
+                if (appState.settings.autoRotate) {
+                    if (typeof screen.orientation.unlock === 'function') {
+                        screen.orientation.unlock();
+                    }
+                } else if (typeof screen.orientation.lock === 'function') {
+                    screen.orientation.lock('portrait-primary').catch(() => {});
+                }
+            } catch (e) {
+                // Sebagian browser hanya mengizinkan lock/unlock pada mode PWA standalone / fullscreen
+            }
+        }
+
+        function handleOrientationChange() {
+            const isLandscape = window.innerWidth > window.innerHeight;
+            // Aktifkan tata letak kamera landscape saat ponsel diputar miring
+            const isMobileLandscape = appState.settings.autoRotate && isLandscape && window.innerHeight <= 600;
+            document.body.classList.toggle('is-landscape', isMobileLandscape);
+
+            applyAspectRatioUI();
+            updateLiveTimestamp();
         }
 
         /**
@@ -1700,15 +1812,16 @@
             document.getElementById('toggle-coords').checked = s.showCoords;
             document.getElementById('toggle-sound').checked = s.soundEnabled;
             document.getElementById('toggle-mirror').checked = s.mirrorFront;
+            document.getElementById('toggle-autorotate').checked = s.autoRotate;
 
             // Grid overlay
             document.getElementById('grid-overlay').classList.toggle('hidden', !s.showGrid);
             document.getElementById('btn-grid').classList.toggle('text-amber-400', s.showGrid);
 
-            applyAspectRatioUI();
+            applyAutoRotateLock();
+            handleOrientationChange();
             applyVideoMirror();
             updateGPSUI();
-            updateLiveTimestamp();
         }
 
         function bindEvents() {
@@ -1814,7 +1927,8 @@
                 ['toggle-address', 'showAddress'],
                 ['toggle-coords', 'showCoords'],
                 ['toggle-sound', 'soundEnabled'],
-                ['toggle-mirror', 'mirrorFront']
+                ['toggle-mirror', 'mirrorFront'],
+                ['toggle-autorotate', 'autoRotate']
             ];
             toggleMap.forEach(([elId, key]) => {
                 document.getElementById(elId).addEventListener('change', (e) => {
@@ -1938,6 +2052,30 @@
                     document.getElementById('btn-shutter').click();
                 }
             });
+
+            // Listener Rotasi Otomatis (saat ponsel diputar atau ukuran layar berubah)
+            let resizeTimer = null;
+            const scheduleOrientationUpdate = () => {
+                clearTimeout(resizeTimer);
+                resizeTimer = setTimeout(handleOrientationChange, 120);
+            };
+            window.addEventListener('resize', scheduleOrientationUpdate);
+            window.addEventListener('orientationchange', scheduleOrientationUpdate);
+            if (screen.orientation && typeof screen.orientation.addEventListener === 'function') {
+                screen.orientation.addEventListener('change', scheduleOrientationUpdate);
+            }
+
+            // Pulihkan orientasi & stream kamera otomatis saat ponsel dibuka kembali dari standby/lockscreen
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') {
+                    applyAutoRotateLock();
+                    scheduleOrientationUpdate();
+                    const track = appState.stream && appState.stream.getVideoTracks()[0];
+                    if (!track || track.readyState === 'ended') {
+                        startCamera();
+                    }
+                }
+            });
         }
 
         /**
@@ -1950,6 +2088,7 @@
             loadSettings();
             bindEvents();
             syncSettingsUI();
+            handleOrientationChange();
 
             // Muat riwayat foto dari IndexedDB
             appState.photos = await loadPhotosFromDB();
